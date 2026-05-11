@@ -2,7 +2,7 @@
   <div class="board-page">
     <header class="board-header">
       <button class="back-btn" @click="router.push('/dashboard')">← Boards</button>
-      <h1 class="board-title">{{ boardStore.currentBoard?.Name }}</h1>
+      <h1 class="board-title">{{ currentBoard?.Name }}</h1>
       <div class="header-actions">
         <button class="header-btn" @click="showFilter = !showFilter">
           {{ showFilter ? 'Hide filter' : 'Filter' }}
@@ -17,15 +17,15 @@
       @update:filters="filters = $event"
     />
 
-    <div v-if="boardStore.loading" class="state-msg">Loading board…</div>
+    <div v-if="loading" class="state-msg">Loading board…</div>
 
-    <div v-else-if="boardStore.currentBoard" class="board-columns">
+    <div v-else-if="currentBoard" class="board-columns">
       <KanbanColumn
         v-for="col in columns"
         :key="col.key"
         :column-key="col.key"
         :column-name="col.name"
-        :cards="cardsForColumn(col.key)"
+        :cards="cardsByColumn[col.key] ?? []"
         :board-id="boardId"
         @open-detail="openCard"
       />
@@ -48,7 +48,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useBoardStore } from '../stores/board'
 import { useLabelStore } from '../stores/label'
@@ -61,6 +62,7 @@ const route = useRoute()
 const router = useRouter()
 const boardStore = useBoardStore()
 const labelStore = useLabelStore()
+const { currentBoard, loading } = storeToRefs(boardStore)
 
 const boardId = route.params.id
 const selectedCard = ref(null)
@@ -80,26 +82,37 @@ onMounted(async () => {
   await labelStore.fetchLabels(boardId)
 })
 
-function cardsForColumn(colKey) {
-  const all = boardStore.currentBoard?.Cards || []
-  return all
-    .filter((c) => c.Column === colKey)
-    .filter((c) => {
-      const kw = filters.value.keyword
-      if (kw && !c.Title?.toLowerCase().includes(kw) && !c.Description?.toLowerCase().includes(kw)) return false
-      if (filters.value.priorities.length && !filters.value.priorities.includes(c.Priority)) return false
-      if (filters.value.labels.length) {
-        const cardLabelIds = (c.Labels || []).map((l) => l.ID)
-        if (!filters.value.labels.every((id) => cardLabelIds.includes(id))) return false
-      }
-      return true
-    })
-    .sort((a, b) => a.Position - b.Position)
-}
+const cardsByColumn = computed(() => {
+  const all = currentBoard.value?.Cards || []
+  const map = {}
+  for (const col of columns) {
+    map[col.key] = all
+      .filter((c) => c.Column === col.key)
+      .filter((c) => {
+        const kw = filters.value.keyword
+        if (kw && !c.Title?.toLowerCase().includes(kw) && !c.Description?.toLowerCase().includes(kw)) return false
+        if (filters.value.priorities.length && !filters.value.priorities.includes(c.Priority)) return false
+        if (filters.value.labels.length) {
+          const cardLabelIds = (c.Labels || []).map((l) => l.ID)
+          if (!filters.value.labels.every((id) => cardLabelIds.includes(id))) return false
+        }
+        return true
+      })
+      .sort((a, b) => a.Position - b.Position)
+  }
+  return map
+})
 
 function openCard(card) {
   selectedCard.value = card
 }
+
+// Keep selectedCard in sync with the refreshed board data
+watch(currentBoard, (board) => {
+  if (selectedCard.value && board?.Cards) {
+    selectedCard.value = board.Cards.find((c) => c.ID === selectedCard.value.ID) ?? null
+  }
+})
 </script>
 
 <style scoped>

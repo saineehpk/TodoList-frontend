@@ -4,19 +4,11 @@
       <span class="column-name">{{ columnName }}</span>
       <span class="column-count">{{ cards.length }}</span>
     </div>
-
-    <draggable
-      :list="localCards"
-      group="cards"
-      item-key="ID"
-      ghost-class="card-ghost"
-      @end="onDragEnd"
-      class="cards-list"
-    >
-      <template #item="{ element }">
-        <KanbanCard :card="element" @open-detail="$emit('open-detail', element)" />
-      </template>
-    </draggable>
+    <div ref="listEl" class="cards-list">
+      <div v-for="card in cards" :key="card.ID" :data-id="card.ID">
+        <KanbanCard :card="card" @open-detail="$emit('open-detail', card)" />
+      </div>
+    </div>
 
     <div class="add-card-area">
       <template v-if="addingCard">
@@ -39,8 +31,8 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick } from 'vue'
-import { VueDraggableNext as draggable } from 'vue-draggable-next'
+import { ref, onMounted, onUnmounted } from 'vue'
+import Sortable from 'sortablejs'
 import KanbanCard from './KanbanCard.vue'
 import { useCardStore } from '../stores/card'
 
@@ -53,8 +45,23 @@ const props = defineProps({
 const emit = defineEmits(['open-detail'])
 const cardStore = useCardStore()
 
-const localCards = ref([...props.cards])
-watch(() => props.cards, (val) => { localCards.value = [...val] })
+const listEl = ref(null)
+let sortable = null
+
+onMounted(() => {
+  sortable = Sortable.create(listEl.value, {
+    group: 'cards',
+    animation: 150,
+    ghostClass: 'card-ghost',
+    onEnd(evt) {
+      const cardId = parseInt(evt.item.dataset.id)
+      const newColumn = evt.to.closest('[data-column]')?.dataset.column || props.columnKey
+      cardStore.moveCard(cardId, newColumn, evt.newIndex)
+    },
+  })
+})
+
+onUnmounted(() => sortable?.destroy())
 
 const addingCard = ref(false)
 const newTitle = ref('')
@@ -62,8 +69,6 @@ const newTitle = ref('')
 async function submitCard() {
   if (!newTitle.value.trim()) return
   await cardStore.addCard(props.boardId, { title: newTitle.value.trim(), column: props.columnKey })
-  await nextTick()
-  localCards.value = [...props.cards]
   newTitle.value = ''
   addingCard.value = false
 }
@@ -71,14 +76,6 @@ async function submitCard() {
 function cancelAdd() {
   newTitle.value = ''
   addingCard.value = false
-}
-
-async function onDragEnd(evt) {
-  const card = localCards.value[evt.newIndex]
-  if (!card) return
-  const toEl = evt.to
-  const newColumn = toEl.closest('[data-column]')?.dataset.column || props.columnKey
-  await cardStore.moveCard(card.ID, newColumn, evt.newIndex)
 }
 </script>
 
@@ -178,4 +175,6 @@ async function onDragEnd(evt) {
   padding: 5px;
 }
 .btn-cancel:hover { color: #475569; }
+
+.card-ghost { opacity: 0.4; }
 </style>

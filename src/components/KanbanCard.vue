@@ -15,6 +15,17 @@
         :style="{ background: label.Color + '33', color: label.Color, borderColor: label.Color + '66' }"
       >{{ label.Name }}</span>
     </div>
+    <div v-if="card.SubCards && card.SubCards.length" class="card-subtasks">
+      <div class="card-subtasks-bar-wrap">
+        <div
+          class="card-subtasks-bar"
+          :style="{ width: (card.SubCards.filter(s => s.Completed).length / card.SubCards.length * 100) + '%' }"
+        ></div>
+      </div>
+      <span class="card-subtasks-text">
+        {{ card.SubCards.filter(s => s.Completed).length }}/{{ card.SubCards.length }} subtasks
+      </span>
+    </div>
   </div>
 </template>
 
@@ -93,4 +104,9 @@ const isOverdue = computed(() => {
   border: 1px solid;
   font-weight: 500;
 }
+
+.card-subtasks { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.card-subtasks-bar-wrap { flex: 1; height: 3px; background: #e2e8f0; border-radius: 2px; overflow: hidden; }
+.card-subtasks-bar { height: 100%; background: #6366f1; border-radius: 2px; }
+.card-subtasks-text { font-size: 0.7rem; color: #94a3b8; white-space: nowrap; }
 </style>

@@ -72,6 +72,45 @@
               </div>
             </div>
           </div>
+
+          <div class="field-group">
+            <div class="subtasks-header">
+              <span class="field-label" style="margin-bottom:0">Subtasks</span>
+              <span v-if="subcards.length" class="subtasks-count">
+                {{ subcards.filter(s => s.Completed).length }}/{{ subcards.length }}
+              </span>
+            </div>
+
+            <div v-if="subcards.length" class="subtasks-progress">
+              <div
+                class="subtasks-bar"
+                :style="{ width: (subcards.filter(s => s.Completed).length / subcards.length * 100) + '%' }"
+              ></div>
+            </div>
+
+            <div class="subtasks-list">
+              <div v-for="sub in subcards" :key="sub.ID" class="subtask-item">
+                <input
+                  type="checkbox"
+                  :checked="sub.Completed"
+                  @change="toggleSub(sub.ID, !sub.Completed)"
+                  class="subtask-check"
+                />
+                <span :class="['subtask-title', { 'subtask-done': sub.Completed }]">{{ sub.Title }}</span>
+                <button class="subtask-remove" @click="removeSub(sub.ID)">✕</button>
+              </div>
+            </div>
+
+            <div class="subtask-add">
+              <input
+                v-model="newSubTitle"
+                class="subtask-input"
+                placeholder="Add a subtask…"
+                @keydown.enter.prevent="addSub"
+              />
+              <button class="subtask-add-btn" @click="addSub" :disabled="!newSubTitle.trim()">Add</button>
+            </div>
+          </div>
         </div>
 
         <div class="modal-footer">
@@ -136,6 +175,25 @@ async function detach(labelId) {
 async function deleteCard() {
   await cardStore.removeCard(props.card.ID)
   emit('deleted')
+}
+
+const newSubTitle = ref('')
+const subcards = computed(() =>
+  [...(props.card.SubCards || [])].sort((a, b) => a.Position - b.Position)
+)
+
+async function addSub() {
+  if (!newSubTitle.value.trim()) return
+  await cardStore.addSubCard(props.card.ID, newSubTitle.value.trim())
+  newSubTitle.value = ''
+}
+
+async function toggleSub(subId, completed) {
+  await cardStore.toggleSubCard(props.card.ID, subId, completed)
+}
+
+async function removeSub(subId) {
+  await cardStore.removeSubCard(props.card.ID, subId)
 }
 </script>
 
@@ -326,4 +384,69 @@ async function deleteCard() {
 .btn-danger-outline:hover { background: #fef2f2; }
 .btn-ghost { background: transparent; color: #64748b; }
 .btn-ghost:hover { background: #f1f5f9; }
+
+.subtasks-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.subtasks-count { font-size: 0.75rem; color: #94a3b8; font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+.subtasks-progress {
+  height: 4px;
+  background: #e2e8f0;
+  border-radius: 2px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.subtasks-bar { height: 100%; background: #6366f1; border-radius: 2px; transition: width 0.2s; }
+
+.subtasks-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+
+.subtask-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+.subtask-item:hover { background: #f1f5f9; }
+
+.subtask-check { cursor: pointer; accent-color: #6366f1; }
+.subtask-title { flex: 1; font-size: 0.875rem; color: #334155; }
+.subtask-done { text-decoration: line-through; color: #94a3b8; }
+
+.subtask-remove {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #cbd5e1;
+  font-size: 0.65rem;
+  padding: 0;
+  opacity: 0;
+}
+.subtask-item:hover .subtask-remove { opacity: 1; }
+.subtask-remove:hover { color: #ef4444; }
+
+.subtask-add { display: flex; gap: 6px; }
+.subtask-input {
+  flex: 1;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+  outline: none;
+  font-family: inherit;
+  color: #334155;
+}
+.subtask-input:focus { border-color: #6366f1; }
+.subtask-add-btn {
+  background: #6366f1;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  font-weight: 500;
+}
+.subtask-add-btn:hover:not(:disabled) { background: #4f46e5; }
+.subtask-add-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 </style>
