@@ -36,6 +36,15 @@ export const useBoardStore = defineStore('board', {
       }
     },
 
+    async refreshBoard(id) {
+      try {
+        const { data } = await boardAPI.get(id)
+        this.currentBoard = data
+      } catch (e) {
+        // silent
+      }
+    },
+
     async addBoard(name) {
       const { data } = await boardAPI.create(name)
       this.boards.unshift(data)
